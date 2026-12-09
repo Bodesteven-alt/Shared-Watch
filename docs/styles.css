@@ -537,7 +537,7 @@ main#mainContent:focus-visible {
   font-size: 0.7rem;
   line-height: 1;
 }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) {
   .sort-mobile-wrap .sortbtn {
     min-height: 40px;
     padding: 0.3rem 0.22rem;
@@ -568,7 +568,7 @@ main#mainContent:focus-visible {
 }
 
 /* Keep mobile popups fully on-screen and list content visible */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) {
   .services-popup.services-popup--mobile {
     position: fixed !important;
     left: 50% !important;
@@ -611,6 +611,19 @@ main#mainContent:focus-visible {
     min-height: 140px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Android Chrome can request a desktop-width viewport while retaining a coarse
+   touch pointer. JavaScript uses that pointer signal to mount these controls as
+   dialogs, so the backdrop and Done button must follow the same signal. */
+@media (pointer: coarse) {
+  .popup-sheet-backdrop:not(.hidden) {
+    display: block !important;
+  }
+
+  .services-sheet-btn--done {
+    display: inline-flex;
   }
 }
 
