@@ -59,8 +59,44 @@ fi
 log "Validation passed"
 if [ ! -d .git ]; then log "Not a git repo, skipping push"; finish 0; fi
 git add -- docs/data/watchlist.json docs/index.html >>"$LOG" 2>&1
-if git diff --cached --quiet; then log "No data changes to commit"; finish 0; fi
-git commit -m "auto-update watchlist data" >>"$LOG" 2>&1 || finish $?
-git push >>"$LOG" 2>&1 || finish $?
+if git diff --cached --quiet; then
+  log "No data changes to commit"
+else
+  git commit -m "auto-update watchlist data" >>"$LOG" 2>&1 || finish $?
+fi
+# Sync with the remote before pushing. Another machine (or Steven by hand)
+# can push commits this host has never seen; a plain push then rejects as
+# non-fast-forward and, without this step, every later run rejects the
+# same way forever (Dec 10-18, 2026: 9 stacked local commits, live site
+# frozen). Rebase the local auto-update commits on top of origin/main.
+# On a rebase conflict, abort cleanly and fail the run: never force-push,
+# never drop a commit silently.
+push_ok=0
+for attempt in 1 2; do
+  if ! git fetch origin >>"$LOG" 2>&1; then
+    log "FETCH FAILED on attempt $attempt"
+    finish 1
+  fi
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    log "REBASE SKIPPED on attempt $attempt: uncommitted tracked changes block a rebase:"
+    git status --porcelain --untracked-files=no >>"$LOG" 2>&1
+    log "Commit or revert those changes; local commits kept, publish aborted"
+    finish 1
+  fi
+  if ! git rebase origin/main >>"$LOG" 2>&1; then
+    git rebase --abort >>"$LOG" 2>&1
+    log "REBASE FAILED on attempt $attempt: local commits kept, publish aborted"
+    finish 1
+  fi
+  if git push >>"$LOG" 2>&1; then
+    push_ok=1
+    break
+  fi
+  log "Push attempt $attempt rejected, re-syncing and retrying once"
+done
+if [ "$push_ok" != 1 ]; then
+  log "PUSH FAILED after retry: local commits kept for the next run"
+  finish 1
+fi
 log "Push completed"
 finish 0
