@@ -74,6 +74,31 @@ def _imdb_anchor_display_title(a) -> str:
     return ""
 
 
+# Letterboxd pages carry non-film site chrome images (footer / legal icons)
+# whose alt text looks like a title to a naive img-alt scrape. The known
+# case (2026-11-20) is the CCPA "Do Not Sell" icon: alt "California
+# Consumer Privacy Act (CCPA) Opt-Out Icon", src on s.ltrbxd.com/static/img/.
+# Skip any image that is site chrome, not a film poster.
+_NON_FILM_ALT_MARKERS = (
+    "california consumer privacy act",
+    "ccpa",
+    "opt out icon",
+    "opt-out icon",
+    "your privacy choices",
+    "privacy choices icon",
+)
+
+
+def _is_letterboxd_non_film_image(img, alt: str) -> bool:
+    # Alt text only, never the image URL: in the raw Letterboxd HTML every
+    # real film poster's src is the static empty-poster placeholder (the
+    # real poster loads later), so any src-based check skips every film.
+    # Verified live 2026-12-18: all 28 film imgs on page 1 carry
+    # src=https://s.ltrbxd.com/static/img/empty-poster-125-*.png
+    alt_l = (alt or "").lower()
+    return any(m in alt_l for m in _NON_FILM_ALT_MARKERS)
+
+
 def get_letterboxd_titles(
     base_url: str | None = None,
     username_to_exclude: str | None = None,
@@ -116,6 +141,8 @@ def get_letterboxd_titles(
             if norm == "letterboxd":
                 continue
             if excluded_norm and norm == excluded_norm:
+                continue
+            if _is_letterboxd_non_film_image(img, alt):
                 continue
             page_titles.append(alt)
 

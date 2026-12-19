@@ -65,6 +65,14 @@ def main() -> int:
                     "(an empty API response must never erase provider data)"
                 )
 
+    for m in movies:
+        t = str(m.get("title") or "").lower()
+        pu = str(m.get("poster_url") or "").lower()
+        if "california consumer privacy act" in t or "ccpa" in t:
+            problems.append(f"non-film site chrome leaked into export: {m.get('title')!r}")
+        if "/static/img/" in pu or "ltrbxd.com/static/" in pu or pu.split("?")[0].endswith(".svg"):
+            problems.append(f"non-film poster_url for {m.get('title')!r}: {m.get('poster_url')}")
+
     if movies:
         posters_ok = sum(1 for m in movies if m.get("poster_url")) / len(movies)
         if posters_ok < 0.95:

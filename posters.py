@@ -378,7 +378,15 @@ def _normalize_lb_image_url(url: str) -> str:
 
 def _is_letterboxd_placeholder(url: str) -> bool:
     u = (url or "").lower()
-    return "empty-poster" in u or "/img/empty-poster" in u
+    # Also treat Letterboxd site chrome (footer/legal icons such as the
+    # CCPA opt-out SVG under /static/img/) as a non-poster.
+    return (
+        "empty-poster" in u
+        or "/img/empty-poster" in u
+        or "/static/img/" in u
+        or "ltrbxd.com/static/" in u
+        or u.split("?")[0].endswith(".svg")
+    )
 
 
 def _get_letterboxd_poster_map(log: Callable[[str], None] | None = None) -> dict[str, str]:
@@ -406,6 +414,8 @@ def _get_letterboxd_poster_map(log: Callable[[str], None] | None = None) -> dict
                 continue
             n = _normalize(title)
             if not n or n == "letterboxd" or (excluded and n == excluded):
+                continue
+            if "california consumer privacy act" in title.lower() or "ccpa" in title.lower():
                 continue
             # Prefer lazy-loaded real image, not placeholder src.
             src = _normalize_lb_image_url(img.get("data-src") or img.get("src") or "")
